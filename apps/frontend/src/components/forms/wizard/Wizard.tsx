@@ -63,7 +63,7 @@ export function Wizard<T = any>({
 
   return (
     <div className={cn("w-full max-w-4xl mx-auto", className)}>
-      <Card className="shadow-lg max-h-[90vh] overflow-y-auto">
+      <Card className="shadow-lg max-h-[75vh] overflow-y-auto">
         {/* Header del wizard: solo título grande y mini descripción del paso actual */}
         <CardHeader
           className={`text-left pb-0 sticky top-0 ${blurredBackdropStyle}`}
