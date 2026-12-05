@@ -26,9 +26,22 @@ export function TechnicalSpecsStep() {
     control,
     formState: { errors },
     watch, // ✨ Needed for weeklyHours calculation
+    trigger,
   } = useFormContext<MachineRegistrationData>();
   
   const { t } = useTranslation();
+
+  const getFieldError = (errorMessage?: string) => {
+    if (!errorMessage) return undefined;
+    return t(errorMessage, { defaultValue: errorMessage });
+  };
+
+  const parseNumericInput = (text: string): number | undefined => {
+    const trimmed = text.trim();
+    if (trimmed === '') return undefined;
+    const parsed = Number(trimmed);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  };
 
   // Build fuel types from domain SSOT + i18n labels
   const fuelTypes = Object.values(FUEL_TYPE).map(value => ({
@@ -51,11 +64,11 @@ export function TechnicalSpecsStep() {
                 label={t('machines.registration.technicalSpecs.year')}
                 required
                 keyboardType="numeric"
-                value={value?.toString() || ''}
-                onChangeText={(text) => onChange(parseInt(text) || undefined)}
+                value={value?.toString() ?? ''}
+                onChangeText={(text) => onChange(parseNumericInput(text))}
                 onBlur={onBlur}
                 placeholder={t('machines.registration.technicalSpecs.yearPlaceholder', { year: new Date().getFullYear() })}
-                error={errors.technicalSpecs?.year?.message}
+                error={getFieldError(errors.technicalSpecs?.year?.message)}
               />
             )}
           />
@@ -68,12 +81,12 @@ export function TechnicalSpecsStep() {
               <InputField
                 label={t('machines.registration.technicalSpecs.operatingHours')}
                 keyboardType="numeric"
-                value={value?.toString() || ''}
-                onChangeText={(text) => onChange(parseInt(text) || undefined)}
+                value={value?.toString() ?? ''}
+                onChangeText={(text) => onChange(parseNumericInput(text))}
                 onBlur={onBlur}
                 placeholder={t('machines.registration.technicalSpecs.operatingHoursPlaceholder')}
                 helperText={t('machines.registration.technicalSpecs.operatingHoursHelper')}
-                error={errors.technicalSpecs?.operatingHours?.message}
+                error={getFieldError(errors.technicalSpecs?.operatingHours?.message)}
               />
             )}
           />
@@ -89,7 +102,7 @@ export function TechnicalSpecsStep() {
                   onValueChange={onChange}
                   options={fuelTypes}
                   placeholder={t('machines.registration.technicalSpecs.fuelTypePlaceholder')}
-                  error={errors.technicalSpecs?.fuelType?.message}
+                  error={getFieldError(errors.technicalSpecs?.fuelType?.message)}
                 />
               )}
             />          {/* Ubicación actual - OPCIONAL (movido desde LocationInfoStep) */}
@@ -103,7 +116,7 @@ export function TechnicalSpecsStep() {
                 onChangeText={onChange}
                 onBlur={onBlur}
                 placeholder={t('machines.registration.technicalSpecs.currentLocationPlaceholder')}
-                error={errors.technicalSpecs?.currentLocation?.message}
+                error={getFieldError(errors.technicalSpecs?.currentLocation?.message)}
               />
             )}
           />
@@ -127,7 +140,7 @@ export function TechnicalSpecsStep() {
               onBlur={onBlur}
               placeholder={t('machines.registration.technicalSpecs.assignedToPlaceholder')}
               helperText={t('machines.registration.technicalSpecs.assignedToHelper')}
-              error={errors.technicalSpecs?.assignedTo?.message}
+              error={getFieldError(errors.technicalSpecs?.assignedTo?.message)}
             />
           )}
         />
@@ -151,12 +164,18 @@ export function TechnicalSpecsStep() {
               <InputField
                 label={t('machines.registration.technicalSpecs.dailyHours')}
                 keyboardType="numeric"
-                value={value?.toString() || ''}
-                onChangeText={(text) => onChange(parseInt(text) || undefined)}
+                value={value?.toString() ?? ''}
+                onChangeText={(text) => {
+                  onChange(parseNumericInput(text));
+                  void trigger([
+                    'technicalSpecs.usageSchedule.dailyHours',
+                    'technicalSpecs.usageSchedule.operatingDays',
+                  ]);
+                }}
                 onBlur={onBlur}
                 placeholder={t('machines.registration.technicalSpecs.dailyHoursPlaceholder')}
                 helperText={t('machines.registration.technicalSpecs.dailyHoursHelper')}
-                error={errors.technicalSpecs?.usageSchedule?.dailyHours?.message}
+                error={getFieldError(errors.technicalSpecs?.usageSchedule?.dailyHours?.message)}
               />
             )}
           />
@@ -197,11 +216,14 @@ export function TechnicalSpecsStep() {
                           key={day.value}
                           type="button"
                           onClick={() => {
-                            onChange(
-                              isSelected
-                                ? selectedDays.filter(d => d !== day.value)
-                                : [...selectedDays, day.value]
-                            );
+                            const nextDays = isSelected
+                              ? selectedDays.filter(d => d !== day.value)
+                              : [...selectedDays, day.value];
+                            onChange(nextDays);
+                            void trigger([
+                              'technicalSpecs.usageSchedule.dailyHours',
+                              'technicalSpecs.usageSchedule.operatingDays',
+                            ]);
                           }}
                           className={`
                             p-3 rounded-lg border-2 font-semibold text-sm
@@ -245,7 +267,7 @@ export function TechnicalSpecsStep() {
                   {/* Error message */}
                   {errors.technicalSpecs?.usageSchedule?.operatingDays && (
                     <p className="text-sm text-destructive mt-2">
-                      {errors.technicalSpecs.usageSchedule.operatingDays.message}
+                      {getFieldError(errors.technicalSpecs.usageSchedule.operatingDays.message)}
                     </p>
                   )}
                 </div>
@@ -271,7 +293,7 @@ export function TechnicalSpecsStep() {
                 placeholder={t('machines.registration.technicalSpecs.attachmentsPlaceholder')}
                 helperText={t('machines.registration.technicalSpecs.attachmentsHelper')}
                 rows={3}
-                error={errors.technicalSpecs?.attachments?.message}
+                error={getFieldError(errors.technicalSpecs?.attachments?.message)}
               />
             )}
           />
@@ -288,7 +310,7 @@ export function TechnicalSpecsStep() {
                 placeholder={t('machines.registration.technicalSpecs.specialFeaturesPlaceholder')}
                 helperText={t('machines.registration.technicalSpecs.specialFeaturesHelper')}
                 rows={3}
-                error={errors.technicalSpecs?.specialFeatures?.message}
+                error={getFieldError(errors.technicalSpecs?.specialFeatures?.message)}
               />
             )}
           />

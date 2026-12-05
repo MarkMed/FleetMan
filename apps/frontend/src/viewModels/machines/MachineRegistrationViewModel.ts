@@ -6,9 +6,15 @@ import {
   MachineRegistrationSchema,
   defaultMachineRegistrationData,
   validateMachineStep,
+  hasUsageScheduleValue,
   CreateMachineRequest,
   CreateMachineResponse,
 } from '@contracts';
+import {
+  extractFieldErrors,
+  extractZodFieldErrors,
+  formatValidationErrorMessage,
+} from '../../utils/formErrors';
 import { machineService } from '../../services/api/machineService';
 import { getSessionToken } from '../../store/slices/authSlice';
 import { useAuthStore } from '../../store/slices/authSlice';
@@ -128,6 +134,9 @@ export function useMachineRegistrationViewModel(): MachineRegistrationViewModel 
   // Subscribe to form state changes for wizard reactivity
   useEffect(() => {
     const subscription = form.watch(() => {
+      if (form.formState.errors.root) {
+        form.clearErrors('root');
+      }
       forceUpdateReducer(); // Force wizard to re-evaluate isValid functions
     });
     return () => subscription.unsubscribe();
@@ -179,19 +188,18 @@ export function useMachineRegistrationViewModel(): MachineRegistrationViewModel 
         const techErrors = form.formState.errors.technicalSpecs;
         const hasErrors = techErrors && Object.keys(techErrors).length > 0;
         
-        // 2. Check if basic required fields have values
+        // 2. Validate against TechnicalSpecs schema (year required; usageSchedule optional when empty, paired when partially filled)
         const formValues = form.getValues();
-        const hasRequiredTechValues = formValues.technicalSpecs?.year;
+        const schemaValidation = validateMachineStep.technicalSpecs(formValues.technicalSpecs);
         
-        // 3. Tech specs require at least year, rest is optional
-        return !hasErrors && !!hasRequiredTechValues;
+        return !hasErrors && schemaValidation.success;
       },
     },
     {
       title: t('machines.registration.steps.confirmation.title'),
       description: t('machines.registration.steps.confirmation.description'),
       component: ConfirmationStep,
-      isValid: () => Object.keys(form.formState.errors).length === 0, // Summary step - valid only if no errors
+      isValid: () => Object.keys(form.formState.errors).filter((k) => k !== 'root').length === 0, // Summary step - valid only if no field errors
     },
   ];
 
@@ -218,6 +226,9 @@ export function useMachineRegistrationViewModel(): MachineRegistrationViewModel 
     setError(null);
     
     try {
+      // Clear any previous root error before re-validating
+      form.clearErrors('root');
+
       // Use form.getValues() as single source of truth
       const currentFormData = form.getValues();
       const machineName = currentFormData.basicInfo?.name?.trim() 
@@ -226,7 +237,16 @@ export function useMachineRegistrationViewModel(): MachineRegistrationViewModel 
       // Trigger validation
       const isValid = await form.trigger();
       if (!isValid) {
-        throw new Error(t('machines.registration.error.invalidData'));
+        const schemaResult = validateMachineStep.complete(currentFormData);
+        const fieldErrors = !schemaResult.success
+          ? extractZodFieldErrors(schemaResult.error, t)
+          : extractFieldErrors(form.formState.errors, t);
+
+        const detailedMessage = formatValidationErrorMessage(
+          t('machines.registration.error.invalidData'),
+          fieldErrors
+        );
+        throw new Error(detailedMessage);
       }
 
       // ============================================
@@ -345,6 +365,10 @@ export function useMachineRegistrationViewModel(): MachineRegistrationViewModel 
       const errorMessage = t(rawErrorMessage, { defaultValue: rawErrorMessage });
 
       setError(errorMessage);
+      form.setError('root', {
+        type: 'manual',
+        message: errorMessage,
+      });
 
       // If error is related to serial number, set server error on the form field
       if (rawErrorMessage.toLowerCase().includes('serial')) {
@@ -450,7 +474,9 @@ function mapWizardDataToDomain(wizardData: MachineRegistrationData): CreateMachi
     nickname: wizardData.basicInfo.name,
     initialStatus: wizardData.technicalSpecs.isActive ? 'ACTIVE' : 'MAINTENANCE',
     assignedTo: wizardData.technicalSpecs.assignedTo,
-    usageSchedule: wizardData.technicalSpecs.usageSchedule,
+    usageSchedule: hasUsageScheduleValue(wizardData.technicalSpecs.usageSchedule)
+      ? wizardData.technicalSpecs.usageSchedule
+      : undefined,
     machinePhotoUrl: wizardData.technicalSpecs.machinePhotoUrl,
   };
 }

@@ -178,7 +178,7 @@ export function ConfirmationStepEdit() {
               <dt className="text-sm font-medium text-muted-foreground">Año</dt>
               <dd className="text-sm text-foreground">{displayValue(technicalSpecs?.year)}</dd>
             </div>
-            {technicalSpecs?.operatingHours && (
+            {technicalSpecs?.operatingHours !== undefined && (
               <div>
                 <dt className="text-sm font-medium text-muted-foreground">Horas de operación</dt>
                 <dd className="text-sm text-foreground">{technicalSpecs.operatingHours}</dd>

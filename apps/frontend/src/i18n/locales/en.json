@@ -586,6 +586,7 @@
         "invalidData": "The entered data is not valid",
         "invalidResponse": "Invalid response from server",
         "noToken": "Authentication token not found. Please log in again.",
+        "cancelled": "Registration cancelled",
         "unknown": "Unknown error while registering machine"
       },
       "errors": {
@@ -594,7 +595,25 @@
         "serialNumberMax": "Serial number cannot exceed 30 characters",
         "serialNumberNoSpaces": "Serial number cannot contain spaces",
         "serialNumberInvalid": "Serial number contains invalid format or characters",
-        "serialNumberDuplicate": "Serial number is already registered in the system"
+        "serialNumberDuplicate": "Serial number is already registered in the system",
+        "yearRequired": "Manufacturing year is required",
+        "yearInt": "Manufacturing year must be a whole number",
+        "yearMin": "Manufacturing year must be 1990 or later",
+        "yearMax": "Manufacturing year cannot exceed 2030",
+        "operatingHoursInvalid": "Operating hours must be a valid number",
+        "operatingHoursMin": "Operating hours cannot be negative",
+        "currentLocationMax": "Current location cannot exceed 100 characters",
+        "assignedToMax": "Name cannot exceed 100 characters",
+        "dailyHoursRequired": "Enter daily operating hours when setting a usage schedule",
+        "dailyHoursInt": "Daily hours must be a whole number",
+        "dailyHoursMin": "Must be at least 1 hour per day",
+        "dailyHoursMax": "Cannot exceed 24 hours per day",
+        "operatingDaysRequired": "Select at least one operating day when setting a usage schedule",
+        "operatingDaysMin": "Select at least one operating day",
+        "operatingDaysMax": "Cannot exceed 7 days",
+        "operatingDaysUnique": "Duplicate days are not allowed",
+        "machinePhotoUrlMax": "Photo URL cannot exceed 500 characters",
+        "machinePhotoUrlInvalid": "Photo URL is not valid"
       },
       "loading": "Processing and redirecting..."
     },

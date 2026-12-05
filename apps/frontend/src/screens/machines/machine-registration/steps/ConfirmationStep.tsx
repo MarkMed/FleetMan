@@ -1,4 +1,4 @@
-﻿import React, { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle, ImagePickerField } from '../../../../components/ui';
@@ -6,6 +6,7 @@ import { MachineRegistrationData } from '@contracts';
 // LEGACY: useMachineTypes no longer needed (machineTypeName is free-text)
 // import { useMachineTypes } from '@hooks';
 import { useMachineRegistrationContext } from '../MachineRegistrationContext';
+import { extractFieldErrors } from '../../../../utils/formErrors';
 
 /**
  * Step 4: Confirmación y resumen de la información - RHF Implementation
@@ -166,7 +167,7 @@ export function ConfirmationStep() {
               <dt className="text-sm font-medium text-muted-foreground">{t('machines.registration.technicalSpecs.year')}</dt>
               <dd className="text-sm text-foreground">{displayValue(technicalSpecs?.year)}</dd>
             </div>
-            {technicalSpecs?.operatingHours && (
+            {technicalSpecs?.operatingHours !== undefined && (
               <div>
                 <dt className="text-sm font-medium text-muted-foreground">{t('machines.registration.technicalSpecs.operatingHours')}</dt>
                 <dd className="text-sm text-foreground">{technicalSpecs.operatingHours}</dd>
@@ -241,23 +242,27 @@ export function ConfirmationStep() {
       </Card>
 
       {/* Errores globales */}
-      {errors && Object.keys(errors).length > 0 && (
-        <div className="bg-destructive/10 border border-destructive/20 rounded-md p-4">
-          <h4 className="text-destructive font-medium mb-2">
-            {t('machines.registration.confirmation.errorsFound')}
-          </h4>
-          <ul className="list-disc list-inside space-y-1">
-            {Object.entries(errors).map(([field, error]) => (
-              <li key={field} className="text-destructive text-sm">
-                {field}: {error?.message || t('machines.registration.confirmation.validationError')}
-              </li>
-            ))}
-          </ul>
-          <p className="text-destructive text-sm mt-2">
-            {t('machines.registration.confirmation.goBackToFix')}
-          </p>
-        </div>
-      )}
+      {(() => {
+        const fieldErrors = extractFieldErrors(errors, t);
+        if (fieldErrors.length === 0) return null;
+        return (
+          <div className="bg-destructive/10 border border-destructive/20 rounded-md p-4">
+            <h4 className="text-destructive font-medium mb-2">
+              {t('machines.registration.confirmation.errorsFound')}
+            </h4>
+            <ul className="list-disc list-inside space-y-1">
+              {fieldErrors.map((fieldError) => (
+                <li key={fieldError.path} className="text-destructive text-sm">
+                  <span className="font-medium">{fieldError.label}:</span> {fieldError.message}
+                </li>
+              ))}
+            </ul>
+            <p className="text-destructive text-sm mt-2">
+              {t('machines.registration.confirmation.goBackToFix')}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Mensaje final */}
       <div className="bg-info/10 p-4 rounded-md">
