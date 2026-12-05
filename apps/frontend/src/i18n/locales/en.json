@@ -1238,6 +1238,9 @@
       "urlInvalid": "Please enter a valid URL",
       "numberInvalid": "Please enter a valid number",
       "dateInvalid": "Please enter a valid date"
+    },
+    "wizard": {
+      "fixErrors": "Please fix the following errors:"
     }
   },
   "errors": {

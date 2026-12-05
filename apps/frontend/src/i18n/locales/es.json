@@ -1240,6 +1240,9 @@
       "urlInvalid": "Ingresa una URL válida",
       "numberInvalid": "Ingresa un número válido",
       "dateInvalid": "Ingresa una fecha válida"
+    },
+    "wizard": {
+      "fixErrors": "Por favor, corrige los siguientes errores:"
     }
   },
   "errors": {
