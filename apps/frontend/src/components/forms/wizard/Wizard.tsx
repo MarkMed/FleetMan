@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { useWizard } from "./useWizard";
 import { WizardProgress } from "./WizardProgress";
 import { WizardControls } from "./WizardControls";
@@ -28,6 +29,8 @@ export function Wizard<T = any>({
   className,
   showProgress = true,
 }: WizardProps<T>) {
+  const { t } = useTranslation();
+
   const wizard = useWizard({
     steps,
     initialData,
@@ -63,7 +66,7 @@ export function Wizard<T = any>({
 
   return (
     <div className={cn("w-full max-w-4xl mx-auto", className)}>
-      <Card className="shadow-lg max-h-[90vh] overflow-y-auto">
+      <Card className="shadow-lg max-h-[75vh] overflow-y-auto">
         {/* Header del wizard: solo título grande y mini descripción del paso actual */}
         <CardHeader
           className={`text-left pb-0 sticky top-0 ${blurredBackdropStyle}`}
@@ -102,12 +105,12 @@ export function Wizard<T = any>({
           {Object.keys(errors).length > 0 && (
             <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-md">
               <h4 className="text-red-800 font-medium mb-2">
-                Por favor, corrige los siguientes errores:
+                {t("forms.wizard.fixErrors")}
               </h4>
               <ul className="list-disc list-inside space-y-1">
                 {Object.entries(errors).map(([field, message]) => (
                   <li key={field} className="text-red-700 text-sm">
-                    {message}
+                    {t(message, { defaultValue: message })}
                   </li>
                 ))}
               </ul>

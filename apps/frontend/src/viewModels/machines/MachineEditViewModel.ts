@@ -5,9 +5,16 @@ import { useNavigate } from 'react-router-dom';
 import {
   MachineRegistrationData,
   MachineRegistrationSchema,
+  validateMachineStep,
+  hasUsageScheduleValue,
   CreateMachineResponse,
   UpdateMachineRequest,
 } from '@contracts';
+import {
+  extractFieldErrors,
+  extractZodFieldErrors,
+  formatValidationErrorMessage,
+} from '../../utils/formErrors';
 import { WizardStep } from '../../components/forms/wizard';
 import { TechnicalSpecsStep } from '../../screens/machines/machine-registration/steps';
 import { PhotoStepEdit, BasicInfoStepEdit, ConfirmationStepEdit } from '../../screens/machines/machine-edit/steps';
@@ -214,16 +221,16 @@ export function useMachineEditViewModel(machineId: string): MachineEditViewModel
         const hasErrors = techErrors && Object.keys(techErrors).length > 0;
         
         const formValues = form.getValues();
-        const hasRequiredTechValues = formValues.technicalSpecs?.year;
+        const schemaValidation = validateMachineStep.technicalSpecs(formValues.technicalSpecs);
         
-        return !hasErrors && !!hasRequiredTechValues;
+        return !hasErrors && schemaValidation.success;
       },
     },
     {
       title: t('machines.edit.steps.confirmation.title'),
       description: t('machines.edit.steps.confirmation.description'),
       component: ConfirmationStepEdit,
-      isValid: () => Object.keys(form.formState.errors).length === 0,
+      isValid: () => Object.keys(form.formState.errors).filter((k) => k !== 'root').length === 0,
     },
   ], []);
   // Nota: form no necesita estar en dependencias - las funciones isValid capturan form por closure
@@ -258,7 +265,16 @@ export function useMachineEditViewModel(machineId: string): MachineEditViewModel
       // Trigger validation
       const isValid = await form.trigger();
       if (!isValid) {
-        throw new Error(t('machines.edit.error.invalidData'));
+        const schemaResult = validateMachineStep.complete(currentFormData);
+        const fieldErrors = !schemaResult.success
+          ? extractZodFieldErrors(schemaResult.error, t)
+          : extractFieldErrors(form.formState.errors, t);
+
+        const detailedMessage = formatValidationErrorMessage(
+          t('machines.edit.error.invalidData'),
+          fieldErrors
+        );
+        throw new Error(detailedMessage);
       }
 
       // ============================================
@@ -531,7 +547,9 @@ function mapWizardDataToUpdateRequest(wizardData: MachineRegistrationData): Upda
     } : undefined,
     
     // Usage schedule
-    usageSchedule: wizardData.technicalSpecs.usageSchedule,
+    usageSchedule: hasUsageScheduleValue(wizardData.technicalSpecs.usageSchedule)
+      ? wizardData.technicalSpecs.usageSchedule
+      : undefined,
   };
   
   // Clean up undefined values to avoid strict mode validation errors

@@ -588,6 +588,7 @@
         "invalidData": "Los datos ingresados no son válidos",
         "invalidResponse": "Respuesta inválida del servidor",
         "noToken": "No se encontró token de autenticación. Por favor, inicia sesión nuevamente.",
+        "cancelled": "Registro cancelado",
         "unknown": "Error desconocido al registrar la máquina"
       },
       "errors": {
@@ -596,7 +597,25 @@
         "serialNumberMax": "El número de serie no puede exceder los 30 caracteres",
         "serialNumberNoSpaces": "El número de serie no puede contener espacios",
         "serialNumberInvalid": "El número de serie contiene un formato o caracteres inválidos",
-        "serialNumberDuplicate": "El número de serie ya está registrado en el sistema"
+        "serialNumberDuplicate": "El número de serie ya está registrado en el sistema",
+        "yearRequired": "El año de fabricación es obligatorio",
+        "yearInt": "El año de fabricación debe ser un número entero",
+        "yearMin": "El año de fabricación debe ser mayor o igual a 1990",
+        "yearMax": "El año de fabricación no puede ser mayor a 2030",
+        "operatingHoursInvalid": "Las horas de operación deben ser un número válido",
+        "operatingHoursMin": "Las horas de operación no pueden ser negativas",
+        "currentLocationMax": "La ubicación actual no puede exceder los 100 caracteres",
+        "assignedToMax": "El nombre no puede exceder los 100 caracteres",
+        "dailyHoursRequired": "Ingresa las horas diarias de operación al definir una programación de uso",
+        "dailyHoursInt": "Las horas diarias deben ser un número entero",
+        "dailyHoursMin": "Debe ser al menos 1 hora por día",
+        "dailyHoursMax": "No puede exceder las 24 horas por día",
+        "operatingDaysRequired": "Selecciona al menos un día de operación al definir una programación de uso",
+        "operatingDaysMin": "Selecciona al menos un día de operación",
+        "operatingDaysMax": "No puede exceder los 7 días",
+        "operatingDaysUnique": "No se permiten días duplicados",
+        "machinePhotoUrlMax": "La URL de la foto no puede exceder los 500 caracteres",
+        "machinePhotoUrlInvalid": "La URL de la foto no es válida"
       },
       "loading": "Procesando y redireccionando..."
     },
@@ -1221,6 +1240,9 @@
       "urlInvalid": "Ingresa una URL válida",
       "numberInvalid": "Ingresa un número válido",
       "dateInvalid": "Ingresa una fecha válida"
+    },
+    "wizard": {
+      "fixErrors": "Por favor, corrige los siguientes errores:"
     }
   },
   "errors": {
