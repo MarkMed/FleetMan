@@ -35,16 +35,46 @@ export const MachineBasicInfoSchema = z.object({
 });
 
 /**
+ * Determina si el usuario ingresó al menos un dato en usageSchedule
+ * (dailyHours u operatingDays). Si ambos están vacíos, el campo completo
+ * se normaliza a undefined para respetar su carácter opcional.
+ */
+export const hasUsageScheduleValue = (val: unknown): boolean => {
+  if (!val || typeof val !== 'object') return false;
+  const { dailyHours, operatingDays } = val as {
+    dailyHours?: unknown;
+    operatingDays?: unknown;
+  };
+  const hasHours =
+    dailyHours !== undefined &&
+    dailyHours !== null &&
+    dailyHours !== '' &&
+    !(typeof dailyHours === 'number' && Number.isNaN(dailyHours));
+  const hasDays = Array.isArray(operatingDays) && operatingDays.length > 0;
+  return hasHours || hasDays;
+};
+
+/**
  * Schema para Step 2: Especificaciones técnicas - SIMPLIFICADO
  * Incluye solo los campos especificados + ubicación básica
  * ✨ UPDATED: Task 3.2a - Agregados assignedTo, usageSchedule, machinePhotoUrl
  */
 export const MachineTechnicalSpecsSchema = z.object({
   // Campos requeridos
-  year: z.number().min(1990).max(2030),
+  year: z.number({
+      required_error: 'machines.registration.errors.yearRequired',
+      invalid_type_error: 'machines.registration.errors.yearRequired',
+    })
+    .int('machines.registration.errors.yearInt')
+    .min(1990, 'machines.registration.errors.yearMin')
+    .max(2030, 'machines.registration.errors.yearMax'),
   
   // Campos opcionales técnicos
-  operatingHours: z.number().min(0).optional(),
+  operatingHours: z.number({
+      invalid_type_error: 'machines.registration.errors.operatingHoursInvalid',
+    })
+    .min(0, 'machines.registration.errors.operatingHoursMin')
+    .optional(),
   fuelType: z.enum([
     'ELECTRIC_LITHIUM',
     'ELECTRIC_LEAD_ACID',
@@ -58,40 +88,52 @@ export const MachineTechnicalSpecsSchema = z.object({
   specialFeatures: z.array(z.string()).optional(),
   
   // Ubicación básica (movido desde LocationInfo)
-  currentLocation: z.string().max(100).optional(),
+  currentLocation: z.string()
+    .max(100, 'machines.registration.errors.currentLocationMax')
+    .optional(),
   isActive: z.boolean().default(true),
   
   // ✨ NUEVOS CAMPOS - Task 3.2a
   
   // [Campo 1] Persona asignada a la máquina
   assignedTo: z.string()
-    .max(100, 'El nombre no puede exceder 100 caracteres')
+    .max(100, 'machines.registration.errors.assignedToMax')
     .trim()
     .optional(),
   
   // [Campo 2] Programación de uso (para alertas de mantenimiento)
-  usageSchedule: z.object({
-    dailyHours: z.number()
-      .int('Las horas deben ser un número entero')
-      .min(1, 'Debe ser al menos 1 hora')
-      .max(24, 'No puede exceder 24 horas'),
-    operatingDays: z.array(z.nativeEnum(DayOfWeek))
-      .min(1, 'Selecciona al menos un día')
-      .max(7, 'No puede exceder 7 días')
-      .refine(
-        (days) => new Set(days).size === days.length,
-        { message: 'No se permiten días duplicados' }
-      )
-  }).optional(),
+  // Ambos campos son opcionales si quedan vacíos; si el usuario ingresa al menos uno, ambos son requeridos
+  usageSchedule: z.preprocess(
+    (val) => (hasUsageScheduleValue(val) ? val : undefined),
+    z.object({
+      dailyHours: z.number({
+          required_error: 'machines.registration.errors.dailyHoursRequired',
+          invalid_type_error: 'machines.registration.errors.dailyHoursRequired',
+        })
+        .int('machines.registration.errors.dailyHoursInt')
+        .min(1, 'machines.registration.errors.dailyHoursMin')
+        .max(24, 'machines.registration.errors.dailyHoursMax'),
+      operatingDays: z.array(z.nativeEnum(DayOfWeek), {
+          required_error: 'machines.registration.errors.operatingDaysRequired',
+          invalid_type_error: 'machines.registration.errors.operatingDaysRequired',
+        })
+        .min(1, 'machines.registration.errors.operatingDaysMin')
+        .max(7, 'machines.registration.errors.operatingDaysMax')
+        .refine(
+          (days) => new Set(days).size === days.length,
+          { message: 'machines.registration.errors.operatingDaysUnique' }
+        )
+    }).optional()
+  ),
   
   // [Campo 3] URL de foto (preparación para Cloudinary)
   // Permite string vacío O URL válida (refinamiento condicional)
   machinePhotoUrl: z.string()
     .trim()
-    .max(500, 'La URL no puede exceder 500 caracteres')
+    .max(500, 'machines.registration.errors.machinePhotoUrlMax')
     .refine(
       (val) => val === '' || z.string().url().safeParse(val).success,
-      { message: 'La URL de la foto no es válida' }
+      { message: 'machines.registration.errors.machinePhotoUrlInvalid' }
     )
     .optional()
     .or(z.literal('')),
