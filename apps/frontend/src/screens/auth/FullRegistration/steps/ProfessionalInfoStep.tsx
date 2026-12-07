@@ -52,6 +52,16 @@ export const ProfessionalInfoStep: React.FC = () => {
                   message: t("validation.minLength", { count: 2 }),
                 }
               : undefined,
+            validate: isProvider
+              ? (value) => {
+                  const trimmed = value?.trim() || "";
+                  if (!trimmed) return t("validation.required");
+                  if (trimmed.length < 2) {
+                    return t("validation.minLength", { count: 2 });
+                  }
+                  return true;
+                }
+              : undefined,
           }}
           render={({ field }) => (
             <InputField

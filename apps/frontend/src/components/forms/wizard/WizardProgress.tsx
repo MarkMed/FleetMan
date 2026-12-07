@@ -8,6 +8,12 @@ interface WizardProgressProps {
   currentStep: number;
   /** Steps que han sido visitados */
   visitedSteps: Set<number>;
+  /** Validez actual de cada step */
+  stepValidities?: boolean[];
+  /** Índice del primer step inválido (o totalSteps si todos son válidos) */
+  firstInvalidStep?: number;
+  /** Determina si se puede navegar al step indicado */
+  canGoToStep?: (stepIndex: number) => boolean;
   /** Array con títulos de los steps */
   stepTitles?: string[];
   /** Permitir hacer clic en steps visitados */
@@ -22,6 +28,9 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
   totalSteps,
   currentStep,
   visitedSteps,
+  stepValidities,
+  firstInvalidStep,
+  canGoToStep,
   stepTitles = [],
   allowStepClick = false,
   onStepClick,
@@ -29,16 +38,36 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
 }) => {
   const steps = Array.from({ length: totalSteps }, (_, index) => index);
 
+  const isStepClickable = (stepIndex: number) => {
+    if (!allowStepClick || !visitedSteps.has(stepIndex) || stepIndex === currentStep) {
+      return false;
+    }
+    if (canGoToStep) {
+      return canGoToStep(stepIndex);
+    }
+    if (firstInvalidStep !== undefined && stepIndex > currentStep) {
+      return stepIndex <= firstInvalidStep;
+    }
+    return true;
+  };
+
   const getStepStatus = (stepIndex: number) => {
     if (stepIndex === currentStep) return 'current';
-    if (visitedSteps.has(stepIndex) && stepIndex < currentStep) return 'completed';
-    if (visitedSteps.has(stepIndex)) return 'visited';
+    const isVisited = visitedSteps.has(stepIndex);
+    const isStepValid = stepValidities ? stepValidities[stepIndex] !== false : true;
+    const isLockedByEarlierInvalid =
+      firstInvalidStep !== undefined && stepIndex > firstInvalidStep;
+
+    if (isVisited && !isStepValid && !isLockedByEarlierInvalid) return 'invalid';
+    if (isVisited && isLockedByEarlierInvalid) return 'locked';
+    if (isVisited && stepIndex < currentStep) return 'completed';
+    if (isVisited) return 'visited';
     return 'pending';
   };
 
   const getStepClasses = (stepIndex: number) => {
     const status = getStepStatus(stepIndex);
-    const isClickable = allowStepClick && visitedSteps.has(stepIndex);
+    const isClickable = isStepClickable(stepIndex);
     // Theme-driven color mapping
     return cn(
       'flex items-center justify-center w-8 h-8 rounded-full border-2 text-sm font-medium transition-all duration-200',
@@ -47,19 +76,27 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
         'bg-primary border-primary text-primary-foreground shadow-md': status === 'current',
         // Completed step
         'bg-success border-success text-success-foreground': status === 'completed',
-        // Visited step (but not current)
+        // Invalid visited step (needs attention)
+        'bg-destructive/15 border-destructive text-destructive font-bold': status === 'invalid',
+        // Visited step (reachable forward)
         'bg-slate-300/15 border-slate-300/55 text-accent-foreground': status === 'visited',
+        // Locked visited step (blocked by an earlier invalid step)
+        'bg-gray-600/20 dark:bg-gray-600/60 border-muted text-muted-foreground opacity-50': status === 'locked',
         // Pending step
         'bg-gray-600/25 dark:bg-gray-600/85 border-muted text-muted-foreground': status === 'pending',
         // Clickable
         'cursor-pointer hover:scale-105 hover:shadow-md': isClickable,
-        'cursor-default': !isClickable,
+        'cursor-not-allowed': !isClickable && status === 'locked',
+        'cursor-default': !isClickable && status !== 'locked',
       }
     );
   };
 
   const getConnectorClasses = (stepIndex: number) => {
-    const isCompleted = visitedSteps.has(stepIndex) && stepIndex < currentStep;
+    const isCompleted =
+      visitedSteps.has(stepIndex) &&
+      stepIndex < currentStep &&
+      (firstInvalidStep === undefined || stepIndex < firstInvalidStep);
     return cn(
       'flex-1 h-1 mx-2 rounded transition-all duration-300',
       {
@@ -70,7 +107,7 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
   };
 
   const handleStepClick = (stepIndex: number) => {
-    if (allowStepClick && visitedSteps.has(stepIndex) && onStepClick) {
+    if (isStepClickable(stepIndex) && onStepClick) {
       onStepClick(stepIndex);
     }
   };
@@ -79,37 +116,43 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
     <div className={cn('w-full', className)}>
       {/* Progress Bar: solo indicadores visuales, sin nombres de pasos */}
       <div className="flex items-center justify-between">
-        {steps.map((stepIndex) => (
-          <React.Fragment key={stepIndex}>
-            {/* Step Circle */}
-            <div
-              className={getStepClasses(stepIndex)}
-              onClick={() => handleStepClick(stepIndex)}
-              role={allowStepClick && visitedSteps.has(stepIndex) ? 'button' : undefined}
-              tabIndex={allowStepClick && visitedSteps.has(stepIndex) ? 0 : undefined}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && allowStepClick && visitedSteps.has(stepIndex)) {
-                  handleStepClick(stepIndex);
-                }
-              }}
-            >
-              {getStepStatus(stepIndex) === 'completed' ? (
-                // Checkmark for completed steps
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                </svg>
-              ) : (
-                // Step number
-                <span>{stepIndex + 1}</span>
-              )}
-            </div>
+        {steps.map((stepIndex) => {
+          const clickable = isStepClickable(stepIndex);
+          const status = getStepStatus(stepIndex);
+          return (
+            <React.Fragment key={stepIndex}>
+              {/* Step Circle */}
+              <div
+                className={getStepClasses(stepIndex)}
+                onClick={() => handleStepClick(stepIndex)}
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                aria-disabled={!clickable && status === 'locked' ? true : undefined}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && clickable) {
+                    e.preventDefault();
+                    handleStepClick(stepIndex);
+                  }
+                }}
+              >
+                {status === 'completed' ? (
+                  // Checkmark for completed steps
+                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                ) : (
+                  // Step number
+                  <span>{stepIndex + 1}</span>
+                )}
+              </div>
 
-            {/* Connector Line (except for last step) */}
-            {stepIndex < totalSteps - 1 && (
-              <div className={getConnectorClasses(stepIndex)} />
-            )}
-          </React.Fragment>
-        ))}
+              {/* Connector Line (except for last step) */}
+              {stepIndex < totalSteps - 1 && (
+                <div className={getConnectorClasses(stepIndex)} />
+              )}
+            </React.Fragment>
+          );
+        })}
       </div>
 
       {/* Eliminado: nombres de los pasos para evitar ruido visual y problemas de alineación. */}
