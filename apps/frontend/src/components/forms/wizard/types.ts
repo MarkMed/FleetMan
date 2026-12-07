@@ -104,6 +104,12 @@ export interface WizardActions<T = any> {
 export interface UseWizardReturn<T = any> extends WizardState<T>, WizardActions<T> {
   /** Configuración del step actual */
   currentStepConfig: WizardStep<T>;
+  /** Validez actual de cada step */
+  stepValidities: boolean[];
+  /** Índice del primer step inválido (o steps.length si todos son válidos) */
+  firstInvalidStep: number;
+  /** Determina si se puede navegar directamente al step indicado */
+  canGoToStep: (stepIndex: number) => boolean;
   /** Si es el primer step */
   isFirstStep: boolean;
   /** Si es el último step */

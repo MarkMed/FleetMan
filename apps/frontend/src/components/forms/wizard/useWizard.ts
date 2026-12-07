@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect } from "react";
-import { UseWizardReturn, WizardProps, WizardState } from "./types";
+import { UseWizardReturn, WizardProps, WizardState, WizardStep } from "./types";
 
 /**
  * Custom hook para manejar la lógica del wizard
@@ -32,6 +32,43 @@ export function useWizard<T = any>({
 
   // Cálculo de progreso
   const progress = ((state.currentStep + 1) / steps.length) * 100;
+
+  /**
+   * Evalúa de forma síncrona si un step específico es válido con los datos actuales
+   */
+  const evaluateStepValidity = useCallback(
+    (step: WizardStep<T>, data: Partial<T>): boolean => {
+      if (step.isValid && typeof step.isValid === "function") {
+        try {
+          return Boolean(step.isValid(data));
+        } catch (error) {
+          console.error("Error in isValid function:", error);
+          return false;
+        }
+      }
+
+      if (step.validation) {
+        try {
+          return step.validation.safeParse(data).success;
+        } catch (error) {
+          console.error("Error validating step with schema:", error);
+          return false;
+        }
+      }
+
+      return true;
+    },
+    []
+  );
+
+  // Evaluar validez de todos los pasos para controlar la navegación hacia adelante
+  const currentData = initialData ?? state.data;
+  const stepValidities = steps.map((step) =>
+    evaluateStepValidity(step, currentData)
+  );
+  const firstInvalidIndex = stepValidities.findIndex((valid) => !valid);
+  const firstInvalidStep =
+    firstInvalidIndex === -1 ? steps.length : firstInvalidIndex;
 
   /**
    * Validar el step actual usando la función isValid del step
@@ -146,44 +183,63 @@ export function useWizard<T = any>({
   }, [isFirstStep, onStepChange]);
 
   /**
+   * Determina si el usuario puede saltar directamente a un step específico.
+   * - Retroceder a cualquier paso visitado siempre está permitido.
+   * - Avanzar solo está permitido si el paso es alcanzable por historial
+   *   y todos los pasos previos al destino son válidos (no se puede saltar un paso inválido).
+   */
+  const canGoToStep = useCallback(
+    (stepIndex: number): boolean => {
+      if (stepIndex < 0 || stepIndex >= steps.length) return false;
+      if (stepIndex === state.currentStep) return false;
+
+      if (stepIndex < state.currentStep) {
+        return state.visitedSteps.has(stepIndex);
+      }
+
+      const isReachableByHistory =
+        state.visitedSteps.has(stepIndex) ||
+        stepIndex === state.currentStep + 1;
+      return isReachableByHistory && stepIndex <= firstInvalidStep;
+    },
+    [steps.length, state.currentStep, state.visitedSteps, firstInvalidStep]
+  );
+
+  /**
    * Ir a un step específico
    */
   const goToStep = useCallback(
     (stepIndex: number) => {
-      // Solo permitir ir a steps ya visitados o al siguiente step inmediato
-      if (
-        stepIndex >= 0 &&
-        stepIndex < steps.length &&
-        (state.visitedSteps.has(stepIndex) ||
-          stepIndex === state.currentStep + 1)
-      ) {
-        setState((prev) => {
-          const newVisitedSteps = new Set(prev.visitedSteps);
-          newVisitedSteps.add(stepIndex);
-
-          // Notificar cambio de step
-          onStepChange?.(stepIndex, prev.data);
-
-          return {
-            ...prev,
-            currentStep: stepIndex,
-            visitedSteps: newVisitedSteps,
-            errors: {},
-            isValid: false,
-          };
-        });
+      if (!canGoToStep(stepIndex)) {
+        return;
       }
+
+      setState((prev) => {
+        const newVisitedSteps = new Set(prev.visitedSteps);
+        newVisitedSteps.add(stepIndex);
+
+        // Notificar cambio de step
+        onStepChange?.(stepIndex, prev.data);
+
+        return {
+          ...prev,
+          currentStep: stepIndex,
+          visitedSteps: newVisitedSteps,
+          errors: {},
+          isValid: false,
+        };
+      });
     },
-    [steps.length, state.visitedSteps, state.currentStep, onStepChange]
+    [canGoToStep, onStepChange]
   );
 
   /**
    * Enviar el formulario completo
    */
   const submitWizard = useCallback(async () => {
-    // Validar step actual antes de enviar
+    // Validar step actual y verificar que todos los pasos previos sigan siendo válidos
     const isValid = await validateCurrentStep();
-    if (!isValid) {
+    if (!isValid || firstInvalidStep < steps.length) {
       return;
     }
 
@@ -193,7 +249,7 @@ export function useWizard<T = any>({
       console.error("Error submitting wizard:", error);
       // Podrías agregar manejo de errores aquí
     }
-  }, [validateCurrentStep, onSubmit, state.data]);
+  }, [validateCurrentStep, firstInvalidStep, steps.length, onSubmit, state.data]);
 
   /**
    * Reiniciar el wizard
@@ -221,12 +277,20 @@ export function useWizard<T = any>({
     }));
   }, [initialData]);
 
+  const effectiveIsValid = isLastStep
+    ? state.isValid && firstInvalidStep >= state.currentStep
+    : state.isValid && (stepValidities[state.currentStep] ?? true);
+
   return {
     // Estado
     ...state,
+    isValid: effectiveIsValid,
 
     // Configuración actual
     currentStepConfig,
+    stepValidities,
+    firstInvalidStep,
+    canGoToStep,
 
     // Flags
     isFirstStep,

@@ -114,7 +114,16 @@ export function useFullRegistrationViewModel(): FullRegistrationViewModel {
 
   // Subscribe to form state changes for wizard reactivity
   useEffect(() => {
-    const subscription = form.watch(() => {
+    const subscription = form.watch((value, { name }) => {
+      // If user switches back from PROVIDER to CLIENT, clear any stale companyName error
+      // (ProfessionalInfoStep is unmounted while on UserTypeStep)
+      if (name === 'type' && value.type === 'CLIENT') {
+        form.clearErrors('professionalInfo.companyName');
+      }
+      // If user edits password after confirmPassword was already entered, re-validate match
+      if (name === 'password' && value.confirmPassword) {
+        void form.trigger('confirmPassword');
+      }
       forceUpdateReducer(); // Force wizard to re-evaluate isValid functions
       if (error) setError(null);
       if (authError) clearError();
@@ -122,97 +131,111 @@ export function useFullRegistrationViewModel(): FullRegistrationViewModel {
     return () => subscription.unsubscribe();
   }, [form, error, authError, clearError]);
 
+  const isCredentialsStepValid = () => {
+    const { email, password, confirmPassword } = form.getValues();
+    const errors = form.formState.errors;
+
+    if (!email?.trim() || !password || !confirmPassword) return false;
+    if (!/\S+@\S+\.\S+/.test(email.trim())) return false;
+    if (password.length < 8 || !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) return false;
+    if (password !== confirmPassword) return false;
+    if (errors.email || errors.password || errors.confirmPassword) return false;
+
+    return true;
+  };
+
+  const isUserTypeStepValid = () => {
+    const { type } = form.getValues();
+    const errors = form.formState.errors;
+
+    if (!type) return false;
+    if (errors.type) return false;
+
+    return true;
+  };
+
+  const isProfessionalInfoStepValid = () => {
+    const { type, professionalInfo } = form.getValues();
+    const errors = form.formState.errors;
+    const companyName = professionalInfo?.companyName?.trim() || '';
+
+    // If PROVIDER, companyName is required (min 2 non-whitespace chars)
+    if (type === 'PROVIDER' && companyName.length < 2) return false;
+
+    // Validate phone format if provided
+    if (professionalInfo?.phone && !/^[\d\s\-\+\(\)]+$/.test(professionalInfo.phone)) {
+      return false;
+    }
+
+    // Check no validation errors in professional info fields
+    if (errors.professionalInfo && Object.keys(errors.professionalInfo).length > 0) {
+      return false;
+    }
+
+    return true;
+  };
+
+  const isProfileCompletionStepValid = () => {
+    const errors = form.formState.errors;
+    return !(errors.profileCompletion && Object.keys(errors.profileCompletion).length > 0);
+  };
+
+  const isPreferencesStepValid = () => {
+    const errors = form.formState.errors;
+    return !(errors.preferences && Object.keys(errors.preferences).length > 0);
+  };
+
+  const areAllRegistrationStepsValid = () =>
+    isCredentialsStepValid() &&
+    isUserTypeStepValid() &&
+    isProfessionalInfoStepValid() &&
+    isProfileCompletionStepValid() &&
+    isPreferencesStepValid();
+
   // Configuración de los steps del wizard
   const wizardSteps: WizardStep<CompleteRegistrationData>[] = [
     {
       title: t('auth.register.wizard.credentials.title'),
       description: t('auth.register.wizard.credentials.description'),
       component: CredentialsStep,
-      isValid: () => {
-        const { email, password, confirmPassword } = form.getValues();
-        const errors = form.formState.errors;
-        
-        // Check required fields are filled
-        if (!email || !password || !confirmPassword) return false;
-        
-        // Check no validation errors in credentials fields
-        if (errors.email || errors.password || errors.confirmPassword) return false;
-        
-        // Check passwords match
-        if (password !== confirmPassword) return false;
-        
-        return true;
-      }
+      isValid: isCredentialsStepValid
     },
     {
       title: t('auth.register.wizard.userType.title'),
       description: t('auth.register.wizard.userType.description'),
       component: UserTypeStep,
-      isValid: () => {
-        const { type } = form.getValues();
-        const errors = form.formState.errors;
-        
-        // Check type is selected
-        if (!type) return false;
-        
-        // Check no validation errors
-        if (errors.type) return false;
-        
-        return true;
-      }
+      isValid: isUserTypeStepValid
     },
     {
       title: t('auth.register.wizard.professionalInfo.title'),
       description: t('auth.register.wizard.professionalInfo.description'),
       component: ProfessionalInfoStep,
-      isValid: () => {
-        const { type, professionalInfo } = form.getValues();
-        const errors = form.formState.errors;
-        
-        // If PROVIDER, companyName is required
-        if (type === 'PROVIDER' && !professionalInfo?.companyName) return false;
-        
-        // Check no validation errors in professional info fields
-        if (errors.professionalInfo) return false;
-        
-        return true;
-      }
+      isValid: isProfessionalInfoStepValid
     },
     {
       title: t('auth.register.wizard.profileCompletion.title'),
       description: t('auth.register.wizard.profileCompletion.description'),
       component: ProfileCompletionStep,
       optional: true,
-      isValid: () => {
-        const errors = form.formState.errors;
-        
-        // Optional step - just check no validation errors
-        if (errors.profileCompletion) return false;
-        
-        return true;
-      }
+      isValid: isProfileCompletionStepValid
     },
     {
       title: t('auth.register.wizard.preferences.title'),
       description: t('auth.register.wizard.preferences.description'),
       component: PreferencesStep,
       optional: true,
-      isValid: () => {
-        const errors = form.formState.errors;
-        
-        // Optional step - just check no validation errors
-        if (errors.preferences) return false;
-        
-        return true;
-      }
+      isValid: isPreferencesStepValid
     },
     {
       title: t('auth.register.wizard.confirmation.title'),
       description: t('auth.register.wizard.confirmation.description'),
       component: ConfirmationStep,
       isValid: () => {
-        // Final step - all form must be valid
-        return Object.keys(form.formState.errors).length === 0;
+        // Final step - all previous steps and form errors must be valid
+        return (
+          Object.keys(form.formState.errors).length === 0 &&
+          areAllRegistrationStepsValid()
+        );
       }
     }
   ];
@@ -235,9 +258,17 @@ export function useFullRegistrationViewModel(): FullRegistrationViewModel {
       // Use form.getValues() as single source of truth
       const currentFormData = form.getValues();
       
-      // Trigger validation
+      // Trigger validation (defense-in-depth for both mounted and unmounted step fields)
       const isValid = await form.trigger();
-      if (!isValid) {
+      const companyName = currentFormData.professionalInfo?.companyName?.trim() || '';
+      if (currentFormData.type === 'PROVIDER' && companyName.length < 2) {
+        form.setError('professionalInfo.companyName', {
+          type: 'manual',
+          message: t('auth.register.error.companyNameRequired'),
+        });
+        throw new Error(t('auth.register.error.companyNameRequired'));
+      }
+      if (!isValid || !areAllRegistrationStepsValid()) {
         throw new Error(t('auth.register.error.invalidData'));
       }
 

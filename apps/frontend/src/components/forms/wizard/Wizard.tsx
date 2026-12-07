@@ -46,6 +46,9 @@ export function Wizard<T = any>({
     errors,
     isValid,
     visitedSteps,
+    stepValidities,
+    firstInvalidStep,
+    canGoToStep,
     isFirstStep,
     isLastStep,
     nextStep,
@@ -77,6 +80,9 @@ export function Wizard<T = any>({
               totalSteps={steps.length}
               currentStep={currentStep}
               visitedSteps={visitedSteps}
+              stepValidities={stepValidities}
+              firstInvalidStep={firstInvalidStep}
+              canGoToStep={canGoToStep}
               // stepTitles eliminado para evitar duplicidad visual
               allowStepClick={true}
               onStepClick={goToStep}
