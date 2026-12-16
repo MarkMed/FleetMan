@@ -449,7 +449,7 @@
         "title": "Foto de la Máquina",
         "description": "Agrega una foto representativa de la máquina para facilitar su identificación.",
         "label": "Foto",
-        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 5MB. La imagen se subirá al confirmar el registro.",
+        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 4MB. La imagen se subirá al confirmar el registro.",
         "addLater": "Agregaré la foto más tarde",
         "addLaterDescription": "Podrás subir la foto desde la página de detalles de la máquina después del registro."
       }
@@ -573,7 +573,7 @@
         "title": "Foto de la Máquina",
         "description": "Agrega una foto representativa de la máquina para facilitar su identificación.",
         "label": "Foto",
-        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 5MB",
+        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 4MB",
         "addLater": "Agregaré la foto más tarde",
         "addLaterDescription": "Podrás subir la foto desde la página de detalles de la máquina después del registro.",
         "required": "Acción requerida",
@@ -683,7 +683,7 @@
         "cancelButton": "Cancelar",
         "noPhotoNote": "No hay foto cargada actualmente. Selecciona una imagen abajo.",
         "selectPhotoLabel": "Seleccionar Foto",
-        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 5MB. La imagen se subirá al confirmar.",
+        "helperText": "Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 4MB. La imagen se subirá al confirmar.",
         "tip": "La foto es opcional. Puedes actualizar otros datos y mantener o eliminar la foto actual.",
         "changeNote": "Selecciona una nueva foto para reemplazar la actual.",
         "newFileSelected": "Nueva foto seleccionada"
@@ -1243,6 +1243,15 @@
     },
     "wizard": {
       "fixErrors": "Por favor, corrige los siguientes errores:"
+    },
+    "imagePicker": {
+      "placeholder": "Ninguna imagen seleccionada",
+      "selectImage": "Seleccionar Imagen",
+      "changeImage": "Cambiar",
+      "clearImage": "Limpiar imagen",
+      "unsupportedFormat": "Formato no soportado. Usa: {{formats}}",
+      "fileTooLarge": "Archivo demasiado grande ({{size}}MB). Tamaño máximo: {{maxSize}}MB",
+      "selectionError": "Error al seleccionar imagen"
     }
   },
   "errors": {

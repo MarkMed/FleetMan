@@ -447,7 +447,7 @@
         "title": "Machine Photo",
         "description": "Add a representative photo of the machine to facilitate its identification.",
         "label": "Photo",
-        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 5MB. The image will be uploaded upon registration confirmation.",
+        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 4MB. The image will be uploaded upon registration confirmation.",
         "addLater": "I'll add the photo later",
         "addLaterDescription": "You can upload the photo from the machine details page after registration."
       }
@@ -571,7 +571,7 @@
         "title": "Machine Photo",
         "description": "Add a representative photo of the machine to facilitate its identification.",
         "label": "Photo",
-        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 5MB",
+        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 4MB",
         "addLater": "I'll add the photo later",
         "addLaterDescription": "You can upload the photo from the machine details page after registration.",
         "required": "Action required",
@@ -681,7 +681,7 @@
         "cancelButton": "Cancel",
         "noPhotoNote": "No photo currently loaded. Select an image below.",
         "selectPhotoLabel": "Select Photo",
-        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 5MB. Image will be uploaded on confirmation.",
+        "helperText": "Supported formats: JPEG, PNG, WebP. Maximum size: 4MB. Image will be uploaded on confirmation.",
         "tip": "Photo is optional. You can update other data and keep or remove the current photo.",
         "changeNote": "Select a new photo to replace the current one.",
         "newFileSelected": "New photo selected"
@@ -1241,6 +1241,15 @@
     },
     "wizard": {
       "fixErrors": "Please fix the following errors:"
+    },
+    "imagePicker": {
+      "placeholder": "No image selected",
+      "selectImage": "Select Image",
+      "changeImage": "Change",
+      "clearImage": "Clear image",
+      "unsupportedFormat": "Unsupported format. Use: {{formats}}",
+      "fileTooLarge": "File is too large ({{size}}MB). Maximum size: {{maxSize}}MB",
+      "selectionError": "Error selecting image"
     }
   },
   "errors": {

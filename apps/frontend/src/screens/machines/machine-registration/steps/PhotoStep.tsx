@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { useFormContext, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MachineRegistrationData } from '@contracts';
@@ -34,6 +34,20 @@ export function PhotoStep() {
   // Watch both fields to enable "Continue" button conditionally
   const machinePhotoUrl = watch('technicalSpecs.machinePhotoUrl');
   const addPhotoLater = watch('addPhotoLater');
+
+  // Derive preview URL from photoFile so ImagePickerField stays in sync across step navigation
+  // and clears completely when "Add later" resets photoFile to null
+  const photoPreviewUrl = useMemo(() => {
+    return photoFile ? URL.createObjectURL(photoFile) : '';
+  }, [photoFile]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
 
   // Debug logging (can be removed in production)
   if (process.env.NODE_ENV === 'development') {
@@ -86,7 +100,7 @@ export function PhotoStep() {
         render={({ field: { value, onChange } }) => (
           <ImagePickerField
             label={t('machines.registration.photo.label', 'Foto')}
-            value={value || ''}
+            value={photoPreviewUrl || value || ''}
             onChangeText={onChange}
             onFileSelect={(file) => {
               setPhotoFile(file); // Store File in ViewModel
@@ -97,7 +111,7 @@ export function PhotoStep() {
             error={errors.technicalSpecs?.machinePhotoUrl?.message}
             helperText={t(
               'machines.registration.photo.helperText',
-              'Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 5MB. La imagen se subirá al confirmar el registro.'
+              'Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 4MB. La imagen se subirá al confirmar el registro.'
             )}
             disabled={addPhotoLater} // Disable when "add later" is checked
           />
@@ -129,7 +143,6 @@ export function PhotoStep() {
                 handleAddLaterChange(checked as boolean);
               }}
               id="addPhotoLater"
-              disabled={!!machinePhotoUrl} // Disable when photo is uploaded
             />
             <div className="flex-1">
               <label

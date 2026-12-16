@@ -48,7 +48,7 @@ export interface CloudinaryErrorResponse {
  * Features:
  * - Automatic image compression (reduces size while maintaining quality)
  * - File type validation (JPEG, PNG, WebP only)
- * - File size validation (max 5MB after compression)
+ * - File size validation (max 4MB before and after compression)
  * - Progress tracking (optional callback)
  */
 export async function uploadImageToCloudinary(
@@ -75,6 +75,13 @@ export async function uploadImageToCloudinary(
   if (!ACCEPTED_FORMATS.includes(file.type as any)) {
     throw new Error(
       `Formato de imagen no soportado. Solo se permiten: ${ACCEPTED_FORMATS.join(', ')}`
+    );
+  }
+
+  // Validation: Check original file size before compression
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error(
+      `La imagen es demasiado grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Tamaño máximo: ${(MAX_FILE_SIZE / 1024 / 1024).toFixed(0)}MB`
     );
   }
 

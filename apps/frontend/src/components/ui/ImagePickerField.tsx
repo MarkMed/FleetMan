@@ -1,4 +1,5 @@
 import React, { useState, useRef, forwardRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@utils/cn';
 import { Button } from './Button';
 import { X, Image as ImageIcon, Camera } from 'lucide-react';
@@ -106,11 +107,14 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
       maxSizeMB = config.CLOUDINARY.MAX_FILE_SIZE / (1024 * 1024), // Convert bytes to MB
       acceptedFormats = config.CLOUDINARY.ACCEPTED_FORMATS,
       className,
-      placeholder = 'Ninguna imagen seleccionada',
+      placeholder,
       onFileSelect, // NEW: Callback to expose File object
     },
     ref
   ) => {
+    const { t } = useTranslation();
+    const resolvedPlaceholder = placeholder ?? t('forms.imagePicker.placeholder');
+
     // State
     const [uploadState, setUploadState] = useState<UploadState>('idle');
     const [errorMessage, setErrorMessage] = useState<string>('');
@@ -119,49 +123,68 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
 
     // Refs
     const fileInputRef = useRef<HTMLInputElement>(null);
+    // Track only blob URLs created internally by this component so we never revoke parent-owned blob URLs
+    const ownedBlobUrlRef = useRef<string | null>(null);
+
+    const revokeOwnedBlobUrl = () => {
+      if (ownedBlobUrlRef.current) {
+        URL.revokeObjectURL(ownedBlobUrlRef.current);
+        ownedBlobUrlRef.current = null;
+      }
+    };
 
     /**
      * Sync external value changes with internal state
      * Important for React Hook Form integration:
      * - When form.setValue() is called externally (e.g., clearing value)
      * - When form resets or loads saved data
-     * - When "Add later" checkbox clears the photo URL
+     * - When "Add later" checkbox clears the photo file/URL
      */
     useEffect(() => {
       // If external value is empty and we have a preview, clear it
       if (!value && previewUrl) {
-        // Revoke blob URL if it's one before clearing
-        if (previewUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previewUrl);
-        }
+        revokeOwnedBlobUrl();
         setPreviewUrl(null);
         setSelectedFile(null);
-        setUploadState('idle');
-        setErrorMessage('');
+        if (uploadState !== 'error') {
+          setUploadState('idle');
+          setErrorMessage('');
+        }
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
       }
       
       // If external value exists and it's different from current preview, update it
-      // This handles cases where value is set externally (e.g., loading saved data)
+      // This handles cases where value is set externally (e.g., loading saved data or parent blob preview)
       if (value && value !== previewUrl) {
-        // Revoke old blob URL if it exists
-        if (previewUrl && previewUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previewUrl);
-        }
+        revokeOwnedBlobUrl();
         setPreviewUrl(value);
         setUploadState('idle'); // Reset to idle for external URLs
+        setErrorMessage('');
       }
     }, [value]); // Only depend on value, not previewUrl to avoid loops
 
     /**
-     * Cleanup: Revoke blob URL on unmount to prevent memory leaks
+     * Clear transient local validation error if the picker gets disabled (e.g. "add photo later")
+     */
+    useEffect(() => {
+      if (disabled) {
+        setErrorMessage('');
+        if (uploadState === 'error') {
+          setUploadState('idle');
+        }
+      }
+    }, [disabled]);
+
+    /**
+     * Cleanup: Revoke internally-owned blob URL on unmount to prevent memory leaks
      */
     useEffect(() => {
       return () => {
-        if (previewUrl && previewUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previewUrl);
-        }
+        revokeOwnedBlobUrl();
       };
-    }, [previewUrl]);
+    }, []);
 
     /**
      * Handle file selection from input
@@ -177,22 +200,28 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
       try {
         // Validate file type
         if (!acceptedFormats.includes(file.type as any)) {
-          throw new Error(
-            `Formato no soportado. Usa: ${acceptedFormats.map((f: string) => f.split('/')[1].toUpperCase()).join(', ')}`
-          );
+          const formats = acceptedFormats
+            .map((f: string) => f.split('/')[1].toUpperCase())
+            .join(', ');
+          throw new Error(t('forms.imagePicker.unsupportedFormat', { formats }));
         }
 
-        // Validate file size (before compression)
+        // Validate file size strictly against maxSizeMB
+        const maxSizeBytes = maxSizeMB * 1024 * 1024;
         const fileSizeMB = file.size / (1024 * 1024);
-        if (fileSizeMB > maxSizeMB * 2) {
-          // Allow 2x max size before compression
+        if (file.size > maxSizeBytes) {
           throw new Error(
-            `Archivo demasiado grande (${fileSizeMB.toFixed(1)}MB). Máximo: ${(maxSizeMB * 2).toFixed(0)}MB`
+            t('forms.imagePicker.fileTooLarge', {
+              size: fileSizeMB.toFixed(1),
+              maxSize: Number.isInteger(maxSizeMB) ? maxSizeMB.toString() : maxSizeMB.toFixed(1),
+            })
           );
         }
 
         // Create preview URL
+        revokeOwnedBlobUrl();
         const objectUrl = URL.createObjectURL(file);
+        ownedBlobUrlRef.current = objectUrl;
         setPreviewUrl(objectUrl);
         setSelectedFile(file);
         setUploadState('idle');
@@ -202,12 +231,18 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
         
         console.log('✅ File selected:', file.name, `(${fileSizeMB.toFixed(2)}MB)`);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error al seleccionar imagen';
+        revokeOwnedBlobUrl();
+        const message =
+          err instanceof Error ? err.message : t('forms.imagePicker.selectionError');
         setErrorMessage(message);
         setUploadState('error');
         setPreviewUrl(null);
         setSelectedFile(null);
         onFileSelect?.(null); // Clear file on error
+
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
       }
     };
 
@@ -215,6 +250,7 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
      * Clear selected image and reset state
      */
     const handleClear = () => {
+      revokeOwnedBlobUrl();
       setPreviewUrl(null);
       setSelectedFile(null);
       setUploadState('idle');
@@ -265,7 +301,7 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
             onChange={handleFileSelect}
             disabled={disabled}
             className="hidden"
-            aria-label={label || 'Seleccionar imagen'}
+            aria-label={label || t('forms.imagePicker.selectImage')}
           />
 
           {/* Preview Image */}
@@ -290,7 +326,7 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
                   className="flex-1"
                 >
                   <Camera className="w-4 h-4 mr-2" />
-                  Cambiar
+                  {t('forms.imagePicker.changeImage')}
                 </Button>
 
                 {/* Clear Button */}
@@ -299,7 +335,7 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
                   disabled={disabled}
                   variant="ghost"
                   className="px-3"
-                  aria-label="Limpiar imagen"
+                  aria-label={t('forms.imagePicker.clearImage')}
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -309,14 +345,14 @@ export const ImagePickerField = forwardRef<HTMLInputElement, ImagePickerFieldPro
             /* Empty State: No Image Selected */
             <div className="text-center py-8">
               <ImageIcon className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-sm text-gray-600 mb-3">{placeholder}</p>
+              <p className="text-sm text-gray-600 mb-3">{resolvedPlaceholder}</p>
               <Button
                 onPress={handleSelectClick}
                 disabled={disabled}
                 variant="outline"
               >
                 <Camera className="w-4 h-4 mr-2" />
-                Seleccionar Imagen
+                {t('forms.imagePicker.selectImage')}
               </Button>
             </div>
           )}
