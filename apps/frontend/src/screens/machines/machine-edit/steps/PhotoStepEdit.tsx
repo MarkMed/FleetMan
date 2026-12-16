@@ -210,7 +210,7 @@ export function PhotoStepEdit() {
             error={errors.technicalSpecs?.machinePhotoUrl?.message}
             helperText={t(
               'machines.edit.photo.helperText',
-              'Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 5MB. La imagen se subirá al confirmar.'
+              'Formatos soportados: JPEG, PNG, WebP. Tamaño máximo: 4MB. La imagen se subirá al confirmar.'
             )}
           />
 
