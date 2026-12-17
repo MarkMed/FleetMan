@@ -44,7 +44,7 @@ export const config = {
   CLOUDINARY: {
     CLOUD_NAME: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '',
     UPLOAD_PRESET: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
-    MAX_FILE_SIZE: 5 * 1024 * 1024, // 5MB in bytes
+    MAX_FILE_SIZE: 4 * 1024 * 1024, // 4MB in bytes
     ACCEPTED_FORMATS: ['image/jpeg', 'image/png', 'image/webp'] as const,
   },
 } as const;
