@@ -6,6 +6,8 @@ on:
     paths:
       - 'apps/frontend/**'
       - 'packages/**'
+      - 'package.json'
+      - 'scripts/generate-version.mjs'
       - 'firebase.json'
       - '.github/workflows/gcp-frontend-pipeline.yml'
   pull_request:
@@ -33,6 +35,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
 
     steps:
       - name: Checkout
@@ -42,6 +45,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: 🏷️ Generate App Version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKFLOW_FILE: gcp-frontend-pipeline.yml
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          APP_VERSION=$(node scripts/generate-version.mjs --workflow gcp-frontend-pipeline.yml)
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "🏷️ Frontend version: $APP_VERSION"
 
       - name: Activate corepack and pnpm
         run: |
@@ -58,6 +72,7 @@ jobs:
       - name: Build frontend (pnpm)
         run: pnpm --filter @app/frontend build
         env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.app_version }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL_DEV }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME_DEV }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET_DEV }}

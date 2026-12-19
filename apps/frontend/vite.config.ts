@@ -1,13 +1,41 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'fs';
 import path from 'path';
 
-const isCi = !!process.env.GITHUB_ACTIONS || !!process.env.CI
-const appVersion = process.env.npm_package_version || new Date().toISOString();
+function resolveAppVersion(): string {
+  if (process.env.VITE_APP_VERSION) {
+    return process.env.VITE_APP_VERSION;
+  }
+  try {
+    const rootPkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')
+    );
+    const [major = '0', minor = '0'] = String(rootPkg.version || '0.0.0').split('.');
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Montevideo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = (parts.find((p) => p.type === 'year')?.value ?? '0000').slice(-2);
+    const m = parts.find((p) => p.type === 'month')?.value ?? '00';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '00';
+    return `v${major}.${minor}.${y}${m}${d}-local`;
+  } catch {
+    return 'local';
+  }
+}
+
+const isCi = !!process.env.GITHUB_ACTIONS || !!process.env.CI;
+const appVersion = resolveAppVersion();
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+  },
   plugins: [
     react(),
     VitePWA({

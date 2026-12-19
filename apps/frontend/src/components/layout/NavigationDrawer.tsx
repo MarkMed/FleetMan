@@ -9,6 +9,8 @@ import { cn } from '@utils/cn';
 import { Button } from '@components/ui';
 import { X, LogOut } from 'lucide-react';
 import { getAvatarLetter, getUserDisplayName } from '@utils/userHelpers';
+import { config } from '@config';
+import { useBackendVersion } from '@hooks/useBackendVersion';
 
 /**
  * NavigationDrawer - Sidebar deslizable con navegación completa
@@ -29,6 +31,7 @@ export const NavigationDrawer: React.FC = () => {
   const { isDrawerOpen, closeDrawer } = useNavigationStore();
   const { user } = useAuthStore();
   const handleLogout = useLogoutWithConfirmation();
+  const backendVersion = useBackendVersion();
   
   const navItems = getDrawerNavItems();
 
@@ -216,10 +219,21 @@ export const NavigationDrawer: React.FC = () => {
             </Button>
           </div>
 
-          {/* Copyright */}
+          {/* Copyright & App Version */}
           <div className="p-4">
             <p className="text-xs text-muted-foreground text-center">
               © {new Date().getFullYear()} FleetMan
+            </p>
+            <p
+              className="text-[11px] text-muted-foreground/70 text-center mt-1 font-mono"
+              title={
+                backendVersion
+                  ? `Frontend: ${config.APP_VERSION} | Backend: ${backendVersion}`
+                  : `Frontend: ${config.APP_VERSION}`
+              }
+            >
+              FE {config.APP_VERSION}
+              {backendVersion ? ` · BE ${backendVersion}` : ''}
             </p>
           </div>
         </div>
