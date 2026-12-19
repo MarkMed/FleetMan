@@ -24,6 +24,7 @@
         "@constants/*": ["./constants/*"],
         "@constants": ["./constants/index.ts"],
         "@config/*": ["./config/*"],
+        "@config": ["./config/index.ts"],
         "@validators/*": ["./validators/*"],
         "@assets/*": ["./assets/*"],
         "@theme/*": ["./theme/*"],

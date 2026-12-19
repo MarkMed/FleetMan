@@ -18,6 +18,7 @@ import { MaintenanceCronService } from './services/cron/maintenance-cron.service
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const APP_VERSION = process.env.APP_VERSION || 'local';
 
 // Global maintenance cron service instance
 export let maintenanceCronService: MaintenanceCronService | null = null;
@@ -79,6 +80,7 @@ app.use('/api/v1', routes);
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
+    version: APP_VERSION,
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     environment: process.env.NODE_ENV || 'development',
@@ -103,7 +105,7 @@ app.get('/health', (req, res) => {
 app.get('/api', (req, res) => {
   res.status(200).json({
     name: 'FleetMan API',
-    version: '1.0.0',
+    version: APP_VERSION,
     description: 'Fleet Management System API',
     environment: process.env.NODE_ENV || 'development',
   });
