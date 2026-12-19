@@ -2,7 +2,7 @@ name: Deploy to GCP Cloud Run
 on:
   push:
     branches: [ dev ]
-    paths: [ 'apps/backend/**', 'packages/**', 'Dockerfile', '.github/workflows/gcp-container-deploy.yml' ]
+    paths: [ 'apps/backend/**', 'packages/**', 'package.json', 'scripts/generate-version.mjs', 'Dockerfile', '.github/workflows/gcp-container-deploy.yml' ]
   workflow_dispatch:
 env:
   REGISTRY_URL: southamerica-east1-docker.pkg.dev
@@ -16,10 +16,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write 
+      id-token: write
+      actions: read
     steps:
       - name: 📦 Checkout code
         uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 🏷️ Generate App Version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKFLOW_FILE: gcp-container-deploy.yml
+        run: |
+          APP_VERSION=$(node scripts/generate-version.mjs --workflow gcp-container-deploy.yml)
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "🏷️ Backend version: $APP_VERSION"
       - name: 🔐 Authenticate to Google Cloud
         id: auth
         uses: google-github-actions/auth@v2
@@ -53,6 +67,7 @@ jobs:
           flags: '--allow-unauthenticated --min-instances=1 --max-instances=1 --no-cpu-throttling'
           env_vars: |
             NODE_ENV=production
+            APP_VERSION=${{ steps.version.outputs.app_version }}
             MONGODB_URI=${{ secrets.MONGODB_URI }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             JWT_EXPIRES_IN=${{ secrets.JWT_EXPIRES_IN }}
